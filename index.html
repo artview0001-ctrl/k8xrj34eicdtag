@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TesHub 계기판</title>
+<style>
+  :root{
+    --bg:#04070b; --panel:#0c1218; --panel2:#0f1821; --line:rgba(255,255,255,.07);
+    --txt:#eef3f8; --sub:#7d8794; --cyan:#19c6ea; --green:#35d07f; --amber:#f5a623; --red:#ff3b3b;
+    --mono:"Consolas","Menlo",monospace;
+  }
+  *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","Malgun Gothic",sans-serif;overflow:hidden}
+  body{
+    background:
+      radial-gradient(60% 50% at 50% 48%, rgba(25,198,234,.06), transparent 70%),
+      linear-gradient(0deg,#04070b,#04070b);
+  }
+  /* 테크 그리드 */
+  .grid-bg{position:fixed;inset:0;z-index:0;opacity:.35;
+    background-image:linear-gradient(rgba(60,120,160,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(60,120,160,.06) 1px,transparent 1px);
+    background-size:26px 26px;mask:radial-gradient(70% 70% at 50% 50%,#000 40%,transparent 100%)}
+
+  .app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;padding:14px 16px}
+
+  /* 상단바 */
+  .top{display:flex;align-items:center;gap:10px}
+  .tbtn{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);background:var(--panel);border:1px solid var(--line);padding:7px 13px;border-radius:999px;cursor:pointer;font-weight:600}
+  .tbtn.cyan{color:var(--cyan);border-color:rgba(25,198,234,.4)}
+  .tbtn.amber{color:var(--amber);border-color:rgba(245,166,35,.4);width:34px;height:34px;justify-content:center;padding:0}
+  .spacer{flex:1}
+  .conn{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--sub);background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#555;transition:.25s}
+  .dot.on{background:var(--amber)} .dot.auth{background:var(--green);box-shadow:0 0 8px var(--green)}
+
+  /* 본문 3열 */
+  .main{flex:1;display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:12px;align-items:center;min-height:0;padding:8px 0}
+  .side{display:flex;flex-direction:column;gap:10px;height:100%;justify-content:center}
+
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:9px 16px;position:relative;overflow:hidden}
+  .card:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--accent,var(--sub))}
+  .card.green{--accent:var(--green)} .card.cyan{--accent:var(--cyan)} .card.amber{--accent:var(--amber)} .card.red{--accent:var(--red)}
+  .card .cols{display:flex;gap:18px}
+  .cell{flex:1;min-width:0}
+  .cell .v{font-size:25px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .cell .v small{font-size:12px;font-weight:600;color:var(--sub);margin-left:2px}
+  .cell .k{font-size:11px;color:var(--sub);margin-top:3px;font-weight:600}
+  .cell.hl .v{color:var(--accent,var(--txt))}
+
+  /* 중앙 기어 */
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;position:relative;height:100%}
+  .arrows{position:absolute;top:50%;width:100%;display:flex;justify-content:space-between;transform:translateY(-50%);pointer-events:none;padding:0 2px}
+  .arw{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(245,166,35,.55);color:var(--amber);display:flex;align-items:center;justify-content:center;font-size:17px;background:rgba(245,166,35,.06)}
+  .dial{width:min(33vw,300px);height:min(33vw,300px);border-radius:50%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 45%, #0d141b 55%, #080c11 100%);
+    box-shadow:0 0 0 1px rgba(255,255,255,.05), 0 0 50px rgba(25,198,234,.10) inset, 0 0 40px rgba(53,208,127,.08)}
+  .dial:before{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(from 220deg,transparent,rgba(53,208,127,.5),transparent 40%);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);opacity:.5}
+  .prnd{display:flex;gap:9px;font-weight:800;font-size:16px;letter-spacing:2px;color:#3a4654;margin-bottom:4px}
+  .prnd b{transition:.2s} .prnd b.act{color:var(--cyan);text-shadow:0 0 12px rgba(25,198,234,.8)}
+  .gear{font-size:min(14vw,120px);font-weight:800;line-height:.9;letter-spacing:-2px}
+  .status{margin-top:12px;font-size:12px;color:#cfe8ff;background:linear-gradient(90deg,rgba(25,198,234,.0),rgba(25,198,234,.16),rgba(25,198,234,.0));border:1px solid rgba(25,198,234,.25);padding:5px 16px;border-radius:999px;display:flex;align-items:center;gap:7px}
+  .status:before,.status:after{content:"◂";color:var(--cyan);font-size:10px}
+  .status:after{content:"▸"}
+  .power{display:flex;gap:16px;font-size:13px;color:var(--sub);margin-bottom:6px}
+  .power b{color:var(--txt);font-weight:700}
+
+  /* 하단 pill */
+  .bottom{display:flex;justify-content:center;gap:10px;padding-top:6px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#cbd3dd;background:var(--panel);border:1px solid var(--line);padding:8px 15px;border-radius:999px;cursor:pointer;font-weight:600}
+  .pill.cyan{color:var(--cyan);border-color:rgba(25,198,234,.35)}
+  .pill:active{transform:translateY(1px)}
+
+  /* 측후방 접근 / 방향지시 엣지 */
+  .edge{position:fixed;top:0;bottom:0;width:70px;z-index:5;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .18s}
+  .edge.L{left:0;background:linear-gradient(90deg,rgba(255,59,59,.0),rgba(255,59,59,.0))}
+  .edge.R{right:0}
+  .edge.show{opacity:1}
+  .edge .chev{font-size:30px;font-weight:900;line-height:.8;filter:drop-shadow(0 0 8px currentColor)}
+  .edge.warn{color:var(--red)} .edge.warn.L{background:linear-gradient(90deg,rgba(255,59,59,.42),transparent)} .edge.warn.R{background:linear-gradient(270deg,rgba(255,59,59,.42),transparent)}
+  .edge.turn{color:var(--amber)} .edge.turn.L{background:linear-gradient(90deg,rgba(245,166,35,.38),transparent)} .edge.turn.R{background:linear-gradient(270deg,rgba(245,166,35,.38),transparent)}
+  .edge .chev{animation:flow 1s linear infinite}
+  .edge.L .chev{animation-name:flowL} .edge.R .chev{animation-name:flowR}
+  @keyframes flowL{0%{opacity:.2;transform:translateX(8px)}100%{opacity:1;transform:translateX(-4px)}}
+  @keyframes flowR{0%{opacity:.2;transform:translateX(-8px)}100%{opacity:1;transform:translateX(4px)}}
+
+  /* 세로 화면 최적화: 다이얼 위, 카드 2열 아래 */
+  @media (orientation:portrait){
+    html,body{overflow-y:auto;height:auto}
+    .app{height:auto;min-height:100%}
+    .main{grid-template-columns:1fr 1fr;grid-template-areas:"ctr ctr" "lft rgt";align-items:start;gap:11px;padding:4px 0}
+    .main>div:nth-child(1){grid-area:lft}
+    .main>div:nth-child(2){grid-area:ctr;margin:2px 0 8px}
+    .main>div:nth-child(3){grid-area:rgt}
+    .dial{width:min(74vw,270px);height:min(74vw,270px)}
+    .gear{font-size:min(26vw,104px)}
+    .arrows{max-width:300px;left:50%;transform:translate(-50%,-50%)}
+    .side{justify-content:flex-start}
+    .cell .v{font-size:22px}
+    .edge{width:52px}
+    .bottom{padding-bottom:10px}
+  }
+
+  /* 로그(작게, 토글) */
+  #log{position:fixed;left:8px;bottom:8px;z-index:9;font-family:var(--mono);font-size:10px;color:#5f6b78;max-width:50%;max-height:70px;overflow:auto;white-space:pre-wrap;pointer-events:none}
+
+  /* 배치(드래그) 편집 모드 */
+  body.editing .card{cursor:grab;border-color:rgba(41,136,255,.45);animation:wobble 2.2s ease-in-out infinite;touch-action:none;user-select:none}
+  body.editing .card:before{opacity:.5}
+  body.editing .card::after{content:"⠿";position:absolute;top:6px;right:9px;color:#5f7da8;font-size:13px;letter-spacing:-1px;opacity:.7}
+  @keyframes wobble{0%,100%{transform:rotate(-.4deg)}50%{transform:rotate(.4deg)}}
+  .card.dragging{opacity:0;}
+  .card.ghost{position:fixed;z-index:60;pointer-events:none;opacity:.96;cursor:grabbing;box-shadow:0 18px 40px rgba(0,0,0,.6);transform:rotate(1.5deg) scale(1.03);animation:none}
+  .slot-ph{border:1.5px dashed rgba(41,136,255,.6);border-radius:14px;background:rgba(41,136,255,.07)}
+  .edithint{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:12;font-size:12px;color:var(--cyan);background:rgba(10,16,24,.9);border:1px solid var(--line);border-radius:999px;padding:6px 14px;display:none}
+  body.editing .edithint{display:block}
+
+  /* 진단(캡처) 드로어 */
+  .diag{position:fixed;top:0;right:0;bottom:0;width:min(92vw,520px);z-index:40;background:#07090d;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(0,0,0,.6)}
+  .diag.open{transform:none}
+  .diag .dh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .diag .dh b{font-size:14px} .diag .dh .x{margin-left:auto;cursor:pointer;color:var(--sub);font-size:20px;padding:0 6px}
+  .diag .note{font-size:11px;color:var(--sub);padding:8px 16px;line-height:1.5;border-bottom:1px solid var(--line)}
+  .diag .body{flex:1;overflow:auto;padding:8px 10px}
+  .op{border:1px solid var(--line);border-radius:10px;margin:8px 4px;padding:9px 11px;background:#0c1017}
+  .op.changed{border-color:rgba(245,166,35,.6);box-shadow:0 0 0 1px rgba(245,166,35,.2)}
+  .op .opt{display:flex;gap:8px;align-items:baseline;font-family:var(--mono)}
+  .op .opc{color:var(--amber);font-weight:700}
+  .op .cnt{margin-left:auto;color:#5f6b78;font-size:11px}
+  .op .hexrow{font-family:var(--mono);font-size:11px;color:#9fb0c0;margin-top:6px;word-break:break-all;line-height:1.5}
+  .op .dec{font-family:var(--mono);font-size:10.5px;color:#6b7784;margin-top:5px;line-height:1.6}
+  .op .dec b{color:#8fd3a0}
+  .diag .dbtns{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+  .diag .dbtns .pill{flex:1;justify-content:center}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<div class="edge L" id="edgeL"><div class="chev">❮</div><div class="chev">❮</div><div class="chev">❮</div></div>
+<div class="edge R" id="edgeR"><div class="chev">❯</div><div class="chev">❯</div><div class="chev">❯</div></div>
+
+<div class="app">
+  <!-- 상단 -->
+  <div class="top">
+    <span class="tbtn">뒤로</span>
+    <span class="spacer"></span>
+    <span class="conn"><span id="dot" class="dot"></span><span id="state">데모</span></span>
+    <span class="tbtn amber" id="btnHelp">?</span>
+    <span class="tbtn cyan" id="btnConnect">● 연결</span>
+    <span class="tbtn" id="btnDemo">⟳ 데모</span>
+    <span class="tbtn" id="btnDiag">🔬 진단</span>
+    <span class="tbtn" id="btnEdit">✥ 배치</span>
+  </div>
+
+  <!-- 본문 -->
+  <div class="main">
+    <!-- 좌 -->
+    <div class="side" id="sideL">
+      <div class="card green" data-k="trip">
+        <div class="cols">
+          <div class="cell hl"><div class="v" id="tripKm">0.00<small>만km</small></div><div class="k">주행거리</div></div>
+          <div class="cell"><div class="v" id="alt">0<small>m</small></div><div class="k">고도</div></div>
+        </div>
+      </div>
+      <div class="card green" data-k="aux">
+        <div class="cols">
+          <div class="cell"><div class="v" id="aux" style="font-size:18px;color:var(--sub)">–</div><div class="k">보조</div></div>
+          <div class="cell"><div class="v" id="spdLimit" style="font-size:18px;color:var(--sub)">– –</div><div class="k">속도제한</div></div>
+        </div>
+      </div>
+      <div class="card red" data-k="batt">
+        <div class="cols">
+          <div class="cell hl"><div class="v" id="battTemp">–<small>℃</small></div><div class="k">배터리 온도</div></div>
+          <div class="cell hl"><div class="v" id="brakeTemp">–<small>℃</small></div><div class="k">브레이크 온도</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 중앙 -->
+    <div class="center">
+      <div class="power"><span><b id="pwrA">0</b>kw</span><span><b id="pwrB">0</b>kw</span></div>
+      <div class="arrows"><div class="arw">❮</div><div class="arw">❯</div></div>
+      <div class="dial">
+        <div class="prnd" id="prnd"><b data-g="P">P</b><b data-g="R">R</b><b data-g="N">N</b><b data-g="D">D</b></div>
+        <div class="gear" id="gear">P</div>
+        <div class="status" id="status">P 레버 정지, 안심</div>
+      </div>
+    </div>
+
+    <!-- 우 -->
+    <div class="side" id="sideR">
+      <div class="card cyan" data-k="power">
+        <div class="cols">
+          <div class="cell hl"><div class="v" id="soc">0<small>%</small></div><div class="k">전력량</div></div>
+          <div class="cell hl"><div class="v" id="range">0<small>km</small></div><div class="k">주행거리</div></div>
+        </div>
+      </div>
+      <div class="card amber" data-k="temp">
+        <div class="cols">
+          <div class="cell hl"><div class="v" id="extTemp">–<small>℃</small></div><div class="k">차량 외부</div></div>
+          <div class="cell hl"><div class="v" id="intTemp">–<small>℃</small></div><div class="k">차량 내부</div></div>
+        </div>
+      </div>
+      <div class="card cyan" data-k="dist">
+        <div class="cols">
+          <div class="cell"><div class="v" id="dL" style="font-size:18px">–</div><div class="k">좌측 거리</div></div>
+          <div class="cell"><div class="v" id="dR" style="font-size:18px">–</div><div class="k">우측 거리</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 하단 -->
+  <div class="bottom">
+    <span class="pill" id="pTurnL">◀ 좌 깜빡이</span>
+    <span class="pill" id="pApp">측후방 접근 테스트</span>
+    <span class="pill" id="pColor">색상 변경</span>
+    <span class="pill" id="pTurnR">우 깜빡이 ▶</span>
+    <span class="pill cyan" id="pOrient">세로/가로</span>
+  </div>
+</div>
+
+<div id="log"></div>
+<div class="edithint">카드를 끌어 원하는 위치로 옮기세요 · 다시 ✥배치를 누르면 저장</div>
+
+<!-- 진단(캡처) 드로어 -->
+<div class="diag" id="diag">
+  <div class="dh"><b>🔬 프레임 진단</b><span class="x" id="diagClose">✕</span></div>
+  <div class="note">기기에 <b>연결</b>한 뒤, 차에서 <b>기어를 P→R→D</b> 등으로 바꾸거나 상태를 변화시키면서 <b>어느 opcode의 어느 바이트가 바뀌는지</b> 보세요. 바뀐 프레임은 노란 테두리로 강조됩니다. 식별되면 그 값을 알려주시면 계기판에 바로 연결해 드립니다. (u8=바이트값, i16=리틀엔디안 2바이트)</div>
+  <div class="body" id="diagBody"><div style="color:#5f6b78;padding:20px;text-align:center">아직 수신된 프레임이 없습니다.<br>연결 후 프레임이 들어오면 여기에 표시됩니다.</div></div>
+  <div class="dbtns">
+    <span class="pill" id="diagClear">초기화</span>
+    <span class="pill cyan" id="diagCopy">전체 복사</span>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ───────── 프로토콜 (역분석) ─────────
+const SVC="0000ffe0-0000-1000-8000-00805f9b34fb";
+const CH_W="0000ffe3-0000-1000-8000-00805f9b34fb";
+const CH_AUX=["0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"];
+const HMAC_KEY_STR="9ad655d90816345c1b8e8f454d51a74b294d57ea512918320478f6a4db2f7c98";
+
+// ───────── 상태 모델 ─────────
+const S={gear:"P",pwrA:0,pwrB:0,soc:0,range:0,trip:0,alt:0,spdLimit:null,aux:null,
+  extTemp:null,intTemp:null,battTemp:null,brakeTemp:null,
+  distL:null,distR:null,turnL:false,turnR:false,appL:0,appR:0};
+const GEAR_MSG={P:"P 레버 정지, 안심",R:"R 후진 주의",N:"N 중립",D:"D 주행"};
+
+const $=s=>document.querySelector(s);
+function log(m){const e=$("#log");e.textContent=(new Date().toLocaleTimeString("ko-KR",{hour12:false})+" "+m+"\n"+e.textContent).slice(0,600);}
+function fmt(v,d=1){return v==null?"–":(typeof v==="number"?v.toFixed(d):v);}
+
+function render(){
+  $("#gear").textContent=S.gear;
+  document.querySelectorAll("#prnd b").forEach(b=>b.classList.toggle("act",b.dataset.g===S.gear));
+  $("#status").textContent=GEAR_MSG[S.gear]||S.gear;
+  $("#pwrA").textContent=Math.round(S.pwrA); $("#pwrB").textContent=Math.round(S.pwrB);
+  $("#soc").innerHTML=(S.soc!=null?Math.round(S.soc):"0")+"<small>%</small>";
+  $("#range").innerHTML=(S.range!=null?Math.round(S.range):"0")+"<small>km</small>";
+  $("#tripKm").innerHTML=fmt(S.trip,2)+"<small>만km</small>";
+  $("#alt").innerHTML=(S.alt!=null?Math.round(S.alt):"0")+"<small>m</small>";
+  $("#spdLimit").textContent=S.spdLimit!=null?S.spdLimit:"– –";
+  $("#aux").textContent=S.aux!=null?S.aux:"–";
+  $("#extTemp").innerHTML=fmt(S.extTemp)+"<small>℃</small>";
+  $("#intTemp").innerHTML=fmt(S.intTemp)+"<small>℃</small>";
+  $("#battTemp").innerHTML=fmt(S.battTemp)+"<small>℃</small>";
+  $("#brakeTemp").innerHTML=fmt(S.brakeTemp,0)+"<small>℃</small>";
+  $("#dL").textContent=S.distL!=null?S.distL:"–";
+  $("#dR").textContent=S.distR!=null?S.distR:"–";
+  renderEdges();
+}
+function renderEdges(){
+  const L=$("#edgeL"),R=$("#edgeR");
+  // 우선순위: 접근 경고(red) > 방향지시(amber)
+  setEdge(L,S.appL,S.turnL);
+  setEdge(R,S.appR,S.turnR);
+}
+function setEdge(el,approach,turn){
+  el.className="edge "+(el.id==="edgeL"?"L":"R");
+  if(approach>0){el.classList.add("show","warn");el.style.setProperty("--spd",(1.1-approach*0.08)+"s");}
+  else if(turn){el.classList.add("show","turn");}
+}
+
+// ───────── HMAC / BLE ─────────
+let gatt=null,chWrite=null,hmacKey=null,demo=true,demoTimer=null;
+const enc=new TextEncoder();
+async function initKey(){if(window.crypto&&crypto.subtle)hmacKey=await crypto.subtle.importKey("raw",enc.encode(HMAC_KEY_STR),{name:"HMAC",hash:"SHA-256"},false,["sign"]);}
+async function hmac16(c){return new Uint8Array(await crypto.subtle.sign("HMAC",hmacKey,c)).slice(0,16);}
+async function send(b){if(!chWrite)return;const buf=b instanceof Uint8Array?b:new Uint8Array(b);try{await chWrite.writeValueWithResponse(buf);}catch(e){await chWrite.writeValueWithoutResponse(buf);}}
+const u=(dv,i)=>dv.getUint8(i);
+function setState(t,m){$("#state").textContent=t;$("#dot").className="dot"+(m?" "+m:"");}
+
+// ───────── 진단(캡처) ─────────
+const diagMap={}; let diagOpen=false;
+function recordDiag(op,bytes){
+  const prev=diagMap[op];
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,"0").toUpperCase()).join(" ");
+  const changed=prev && prev.hex!==hex;
+  diagMap[op]={hex,bytes,len:bytes.length,count:(prev?prev.count:0)+1,t:Date.now(),changed};
+  if(diagOpen)renderDiag();
+}
+function renderDiag(){
+  const body=$("#diagBody");
+  const ops=Object.keys(diagMap).map(Number).sort((a,b)=>a-b);
+  if(!ops.length){body.innerHTML='<div style="color:#5f6b78;padding:20px;text-align:center">아직 수신된 프레임이 없습니다.</div>';return;}
+  body.innerHTML=ops.map(op=>{
+    const d=diagMap[op],b=d.bytes;
+    const u8=Array.from(b,(x,i)=>`${i}:${x}`).join(" ");
+    let i16=""; for(let i=1;i+1<b.length;i+=2){i16+=`${i}:${(b[i]|(b[i+1]<<8))} `;}
+    return `<div class="op${d.changed?' changed':''}">
+      <div class="opt"><span class="opc">0x${op.toString(16).padStart(2,"0").toUpperCase()}</span>
+        <span style="color:#7d8794">len=${d.len}</span><span class="cnt">×${d.count}</span></div>
+      <div class="hexrow">${d.hex}</div>
+      <div class="dec">u8 &nbsp;${u8}</div>
+      <div class="dec">i16 ${i16||"–"}</div>
+    </div>`;
+  }).join("");
+}
+
+async function onNotify(ev){
+  const dv=ev.target.value,n=dv.byteLength;if(!n)return;const op=u(dv,0);
+  recordDiag(op,new Uint8Array(dv.buffer.slice(0,n)));
+  if(op===0xA0&&n>=17){const c=new Uint8Array(dv.buffer.slice(1,17));const mac=await hmac16(c);const r=new Uint8Array(17);r[0]=0xA1;r.set(mac,1);await send(r);return;}
+  if(op===0xA2){setState("연결됨","auth");log("인증 성공");return;}
+  // ── 실제 TesHub 앱(C24888o.java)의 FFE3 디코더를 그대로 반영 ──
+  if(op===0xF0&&n>=2){                       // [앱 f81152l2] 온도 1개 = raw*0.5-40  → 외부온도 칸
+    S.extTemp=u(dv,1)*0.5-40; render();
+  }
+  else if(op===0xF1&&n>=9){                  // [앱 f81124h2~k2] 측후방 거리 4개 = (lo|hi<<8)-40
+    const d=[1,3,5,7].map(i=>(u(dv,i)|(u(dv,i+1)<<8))-40);
+    S.distL=Math.min(d[0],d[1]); S.distR=Math.min(d[2],d[3]);
+    S.appL=approachLevel(S.distL); S.appR=approachLevel(S.distR);
+    render();
+  }
+  else if(op===0xF2&&n>=5){                  // [앱 f81159m2~p2] 값 4개 = byte*0.025 (스케일상 온도 아님; 캡처로 의미 확인)
+    S.f2=[1,2,3,4].map(i=>+(u(dv,i)*0.025).toFixed(3));
+  }
+  else if(op===0xF3&&n>=6){                  // [앱 f81098d4/e4] byte1=mode, mode==4면 32bit LE 값
+    S.f3mode=u(dv,1);
+    S.f3val=u(dv,2)|(u(dv,3)<<8)|(u(dv,4)<<16)|(u(dv,5)<<24);
+  }
+  // ── 아래 값들은 이 센서 프레임에 없음(모듈 VCSEC 폴링/테슬라 API 경로) → 진단 캡처로 opcode 확정 후 연결 ──
+  // 기어(PRND)·전력량(SOC)·주행가능거리·속도·차량 내부온도·배터리/브레이크/AP 온도
+}
+function approachLevel(cm){ if(cm==null||cm<=0||cm>400)return 0; if(cm<80)return 3; if(cm<150)return 2; if(cm<250)return 1; return 0; }
+
+async function connect(){
+  if(!navigator.bluetooth){log("Web Bluetooth 미지원");return;}
+  try{
+    stopDemo();
+    // 기기가 광고에 서비스UUID를 안 실어도 보이도록 모든 BLE 기기를 나열(목록에서 TESHUB 선택)
+    const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
+    dev.addEventListener("gattserverdisconnected",()=>{setState("끊김","");chWrite=null;startDemo();});
+    gatt=await dev.gatt.connect();
+    const svc=await gatt.getPrimaryService(SVC);
+    chWrite=await svc.getCharacteristic(CH_W);
+    await chWrite.startNotifications();chWrite.addEventListener("characteristicvaluechanged",onNotify);
+    for(const uu of CH_AUX){try{const c=await svc.getCharacteristic(uu);if(c.properties.notify){await c.startNotifications();c.addEventListener("characteristicvaluechanged",onNotify);}}catch(_){}}
+    setState("연결됨","on");log("연결 완료");
+  }catch(e){log("연결 실패: "+e.message);startDemo();}
+}
+
+// ───────── 데모 모드 ─────────
+function startDemo(){
+  demo=true;setState("데모","");
+  let t=0;const gears=["P","P","R","N","D","D","D","P"];
+  stopDemo();
+  demoTimer=setInterval(()=>{
+    t++;
+    S.gear=gears[Math.floor(t/4)%gears.length];
+    S.soc=78+6*Math.sin(t/40); S.range=Math.round(S.soc*4.8); S.trip=6.67; S.alt=15+8*Math.sin(t/25);
+    S.pwrA=S.gear==="D"?Math.max(0,40*Math.sin(t/6)):0; S.pwrB=S.gear==="D"?Math.max(0,20*Math.cos(t/5)):0;
+    S.extTemp=37.5+2*Math.sin(t/30); S.intTemp=22.3+Math.sin(t/20);
+    S.battTemp=28+5*Math.sin(t/35); S.brakeTemp=120+40*Math.max(0,Math.sin(t/10));
+    S.spdLimit=[null,50,60,80,110][Math.floor(t/18)%5];
+    // 측후방/방향지시 시뮬
+    const ph=Math.floor(t/18)%6;
+    S.turnL=ph===1; S.turnR=ph===4;
+    S.appL=ph===2?2:0; S.appR=ph===5?3:0;
+    S.distL=ph===2?120:260; S.distR=ph===5?70:300;
+    // 진단 데모용 합성 프레임(실연결 시엔 실제 프레임이 들어옴)
+    const te=Math.round((S.extTemp+40)/0.5)&0xff;
+    recordDiag(0xF0,new Uint8Array([0xF0,te]));
+    const dl=(S.distL+40),dr=(S.distR+40);
+    recordDiag(0xF1,new Uint8Array([0xF1,dl&0xff,dl>>8,dl&0xff,dl>>8,dr&0xff,dr>>8,dr&0xff,dr>>8]));
+    recordDiag(0xB9,new Uint8Array([0xB9,{P:0,R:1,N:2,D:3}[S.gear],Math.round(S.soc)]));
+    render();
+  },250);
+  render();
+}
+function stopDemo(){if(demoTimer){clearInterval(demoTimer);demoTimer=null;}demo=false;}
+
+// ───────── 이벤트 ─────────
+$("#btnDemo").onclick=()=>{ if(demo){stopDemo();setState("정지","");}else startDemo(); };
+$("#btnConnect").onclick=connect;
+$("#pTurnL").onclick=()=>{S.turnL=!S.turnL;render();};
+$("#pTurnR").onclick=()=>{S.turnR=!S.turnR;render();};
+$("#pApp").onclick=()=>{S.appR=S.appR?0:3;S.distR=S.appR?70:300;render();setTimeout(()=>{S.appR=0;render();},2500);};
+$("#pColor").onclick=()=>{const c=["#19c6ea","#35d07f","#f5a623","#ff3b3b","#a855f7"];document.documentElement.style.setProperty("--cyan",c[Math.floor(Math.random()*c.length)]);};
+$("#pOrient").onclick=()=>{ if(screen.orientation&&screen.orientation.lock){screen.orientation.lock("landscape").catch(()=>{});} };
+$("#btnHelp").onclick=()=>log("ESP32 FFE0 연결 · 측후방=0xF1 · 온도=0xF0 (나머지 매핑은 진단 모드로 캡처)");
+// 진단 드로어
+function openDiag(o){diagOpen=o;$("#diag").classList.toggle("open",o);if(o)renderDiag();}
+$("#btnDiag").onclick=()=>openDiag(!diagOpen);
+$("#diagClose").onclick=()=>openDiag(false);
+$("#diagClear").onclick=()=>{for(const k in diagMap)delete diagMap[k];renderDiag();};
+$("#diagCopy").onclick=()=>{
+  const ops=Object.keys(diagMap).map(Number).sort((a,b)=>a-b);
+  const txt=ops.map(op=>`0x${op.toString(16).padStart(2,"0").toUpperCase()} len=${diagMap[op].len} ×${diagMap[op].count}  ${diagMap[op].hex}`).join("\n");
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>log("진단 복사됨"),()=>log("복사 실패"));
+};
+
+// ───────── 카드 드래그 재배치 ─────────
+const ORDER_KEY="tph_cluster_order";
+const sideL=$("#sideL"),sideR=$("#sideR");
+function cardByK(k){return document.querySelector(`.card[data-k="${k}"]`);}
+function loadOrder(){
+  let o;try{o=JSON.parse(localStorage.getItem(ORDER_KEY)||"null");}catch(e){}
+  if(!o||!o.L||!o.R)return;
+  o.L.forEach(k=>{const c=cardByK(k);if(c)sideL.appendChild(c);});
+  o.R.forEach(k=>{const c=cardByK(k);if(c)sideR.appendChild(c);});
+}
+function saveOrder(){
+  const rd=s=>[...s.querySelectorAll(".card")].map(c=>c.dataset.k);
+  try{localStorage.setItem(ORDER_KEY,JSON.stringify({L:rd(sideL),R:rd(sideR)}));}catch(e){}
+}
+try{loadOrder();}catch(e){}
+
+let editing=false;
+function setEdit(on){
+  editing=on;document.body.classList.toggle("editing",on);
+  $("#btnEdit").classList.toggle("cyan",on);
+  $("#btnEdit").textContent=on?"✓ 완료":"✥ 배치";
+  if(!on)saveOrder();
+}
+$("#btnEdit").onclick=()=>setEdit(!editing);
+
+// 포인터 드래그
+let drag=null;
+function onDown(e){
+  if(!editing)return;const card=e.target.closest(".card");if(!card)return;
+  e.preventDefault();
+  const r=card.getBoundingClientRect();
+  const ghost=card.cloneNode(true);ghost.classList.add("ghost");ghost.classList.remove("dragging");
+  ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";
+  document.body.appendChild(ghost);
+  const ph=document.createElement("div");ph.className="slot-ph";ph.style.height=r.height+"px";
+  card.after(ph);card.classList.add("dragging");
+  drag={card,ghost,ph,dx:e.clientX-r.left,dy:e.clientY-r.top};
+  try{card.setPointerCapture(e.pointerId);}catch(_){}
+  moveGhost(e.clientX,e.clientY);
+}
+function moveGhost(x,y){
+  if(!drag)return;drag.ghost.style.left=(x-drag.dx)+"px";drag.ghost.style.top=(y-drag.dy)+"px";
+  // 대상 컬럼: x가 어느 side에 가까운지
+  const rl=sideL.getBoundingClientRect(),rr=sideR.getBoundingClientRect();
+  const col=(Math.abs(x-(rl.left+rl.width/2))<=Math.abs(x-(rr.left+rr.width/2)))?sideL:sideR;
+  const cards=[...col.querySelectorAll(".card:not(.dragging)")];
+  let before=null;
+  for(const c of cards){const cr=c.getBoundingClientRect();if(y<cr.top+cr.height/2){before=c;break;}}
+  if(before)col.insertBefore(drag.ph,before);else col.appendChild(drag.ph);
+}
+function onMove(e){if(drag){e.preventDefault();moveGhost(e.clientX,e.clientY);}}
+function onUp(){
+  if(!drag)return;
+  drag.ph.replaceWith(drag.card);drag.card.classList.remove("dragging");
+  drag.ghost.remove();drag=null;saveOrder();
+}
+document.addEventListener("pointerdown",onDown,{passive:false});
+document.addEventListener("pointermove",onMove,{passive:false});
+document.addEventListener("pointerup",onUp);
+document.addEventListener("pointercancel",onUp);
+
+window.addEventListener("DOMContentLoaded",async()=>{ await initKey(); startDemo(); });
+</script>
+</body>
+</html>
